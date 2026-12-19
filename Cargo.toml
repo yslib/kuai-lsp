@@ -1,0 +1,18 @@
+[package]
+name = "kuai-lsp"
+version = "0.1.0"
+edition = "2024"
+description = "Language server for Kuai"
+repository = "https://github.com/yslib/kuai-lsp"
+publish = false
+
+[features]
+default = ["formatting"]
+formatting = ["dep:kuaifmt-core"]
+
+[dependencies]
+kuaifmt-core = { git = "https://github.com/yslib/kuaifmt.git", rev = "f63c3f40cab36589479cdb24e7c3dac232b514b7", optional = true }
+lsp-server = "0.10.0"
+lsp-types = "0.97.0"
+serde_json = "1"
+syntax = { git = "https://github.com/yslib/kuai.git", rev = "13b5c130c26daa6c82885c0d8b124eed4261ad06" }
