@@ -42,20 +42,45 @@ fn syntax_only_server_does_not_offer_or_handle_formatting() {
 }
 
 #[cfg(feature = "formatting")]
+fn format(id: i32) -> lsp_server::Message {
+    request(
+        id,
+        "textDocument/formatting",
+        json!({
+            "textDocument": {"uri": URI},
+            "options": {"tabSize": 2, "insertSpaces": true}
+        }),
+    )
+}
+
+#[cfg(feature = "formatting")]
+#[test]
+fn format_coordinates_only_after_the_index_is_fixed() {
+    let mut session = run(
+        json!({}),
+        [
+            open(include_str!("cases/mixed_indices.ku")),
+            format(1),
+            change(2, include_str!("cases/coordinates.ku")),
+            format(2),
+        ],
+    );
+    assert_eq!(
+        session.response(1).response_result.unwrap_err().code,
+        ErrorCode::RequestFailed as i32
+    );
+    let edits = session.response(2).response_result.unwrap();
+    assert_eq!(
+        edits[0]["newText"],
+        "let pts: (i32, i64)[M, ..F, _];\nlet x = A[(i, j) | (i, j) in pts];\n"
+    );
+}
+
+#[cfg(feature = "formatting")]
 #[test]
 fn format_open_documents_over_stdio() {
     let source = include_str!("cases/format.ku").trim_end();
     let expected = "func f() {\n  let x = \"中文🐾\";\n}";
-    let format = |id| {
-        request(
-            id,
-            "textDocument/formatting",
-            json!({
-                "textDocument": {"uri": URI},
-                "options": {"tabSize": 2, "insertSpaces": true}
-            }),
-        )
-    };
     let mut session = run(
         json!({}),
         [

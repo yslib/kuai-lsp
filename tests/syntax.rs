@@ -148,15 +148,51 @@ fn fold_matched_delimiters_and_respect_client_limits() {
     );
 }
 
+fn select(id: i32, positions: Vec<Value>) -> Message {
+    request(
+        id,
+        "textDocument/selectionRange",
+        json!({"textDocument":{"uri":URI},"positions":positions}),
+    )
+}
+
+#[test]
+fn coordinate_selections_distinguish_the_cell_axes_and_index_body() {
+    let mut session = run(
+        json!({}),
+        [
+            open(include_str!("cases/mixed_indices.ku")),
+            symbols(1),
+            change(2, include_str!("cases/coordinates.ku")),
+            select(2, vec![position(0, 9), position(0, 22), position(1, 13)]),
+        ],
+    );
+    let errors = session.diagnostics[0]["diagnostics"].as_array().unwrap();
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0]["range"], range((0, 12), (0, 13)));
+    let outline = session.response(1).response_result.unwrap();
+    assert_eq!(outline[1]["name"], "survived");
+    assert_eq!(session.diagnostics[1]["diagnostics"], json!([]));
+
+    let paths = session.response(2).response_result.unwrap();
+    let cell = &paths[0]["parent"];
+    assert_eq!(cell["range"], range((0, 8), (0, 17)));
+    let axes = &paths[1]["parent"]["parent"];
+    assert_eq!(axes["range"], range((0, 17), (0, 26)));
+    assert_eq!(cell["parent"]["range"], range((0, 8), (0, 26)));
+    assert_eq!(axes["parent"], cell["parent"]);
+
+    let qualified = &paths[2]["parent"];
+    assert_eq!(qualified["range"], range((1, 8), (1, 26)));
+    assert_eq!(qualified["parent"]["range"], range((1, 7), (1, 27)));
+    assert_eq!(
+        qualified["parent"]["parent"]["range"],
+        range((1, 6), (1, 27))
+    );
+}
+
 #[test]
 fn selection_walks_from_token_to_file_for_each_cursor() {
-    let select = |id, positions| {
-        request(
-            id,
-            "textDocument/selectionRange",
-            json!({"textDocument":{"uri":URI},"positions":positions}),
-        )
-    };
     let mut session = run(
         json!({}),
         [

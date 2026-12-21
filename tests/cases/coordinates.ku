@@ -1,0 +1,2 @@
+let pts:(i32,i64)[M,..F,_];
+let x=A[(i,j)|(i,j) in pts];
