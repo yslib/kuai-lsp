@@ -123,3 +123,30 @@ fn format_open_documents_over_stdio() {
     assert_eq!(session.response(5).response_result.unwrap(), json!([]));
     assert!(session.response(6).response_result.is_err());
 }
+
+#[cfg(feature = "formatting")]
+#[test]
+fn format_where_clause_after_edit() {
+    let mut session = run(
+        json!({}),
+        [
+            open(include_str!("cases/where_invalid.ku")),
+            format(1),
+            change(2, include_str!("cases/where.ku")),
+            format(2),
+        ],
+    );
+    assert_eq!(
+        session.response(1).response_result.unwrap_err().code,
+        ErrorCode::RequestFailed as i32
+    );
+    let edits = session.response(2).response_result.unwrap();
+    assert_eq!(
+        edits[0]["newText"],
+        concat!(
+            "func tile(x: f32[N]) -> f32[N % 16]\n",
+            "where\n  N % 16 == 0, // 对齐\n  N > 0,\n",
+            "{\n  x\n}\n",
+        )
+    );
+}

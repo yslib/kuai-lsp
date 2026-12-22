@@ -105,8 +105,14 @@ pub fn folding_ranges(
         if range.start.line == range.end.line {
             continue;
         }
-        // In line-only editors keep the closing delimiter (e.g. "} else {") visible.
-        let end_line = range.end.line - u32::from(lines_only);
+        // Keep trailing code (e.g. "} else {") visible, but include the last
+        // constraint if a where clause takes up the entire line.
+        let keep_last = lines_only
+            && doc.text[span.end..]
+                .lines()
+                .next()
+                .is_some_and(|s| !s.trim().is_empty());
+        let end_line = range.end.line - u32::from(keep_last);
         if end_line > range.start.line {
             folds.push(FoldingRange {
                 start_line: range.start.line,

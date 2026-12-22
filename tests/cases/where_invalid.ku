@@ -1,0 +1,2 @@
+func bad(x:f32[N]) where 0<N<8;
+func next() {}

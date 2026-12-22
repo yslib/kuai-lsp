@@ -265,3 +265,53 @@ fn documents_are_isolated_and_bad_requests_do_not_break_sync() {
         "good"
     );
 }
+
+#[test]
+fn where_clause_diagnostics_selection_and_folding() {
+    let mut session = run(
+        json!({}),
+        [
+            open(include_str!("cases/where_invalid.ku")),
+            symbols(1),
+            change(2, include_str!("cases/where.ku")),
+            select(2, vec![position(2, 3)]),
+            folds(3),
+        ],
+    );
+    let errors = session.diagnostics[0]["diagnostics"].as_array().unwrap();
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0]["range"], range((0, 28), (0, 29)));
+    assert_eq!(
+        session.response(1).response_result.unwrap()[1]["name"],
+        "next"
+    );
+    assert_eq!(session.diagnostics[1]["diagnostics"], json!([]));
+
+    let paths = session.response(2).response_result.unwrap();
+    let mut selected = &paths[0];
+    for expected in [
+        range((2, 3), (2, 4)), // %
+        range((2, 2), (2, 6)), // N%16
+        range((2, 2), (2, 9)), // N%16==0
+        range((1, 0), (3, 6)), // where clause
+        range((0, 5), (3, 6)), // prototype
+    ] {
+        assert_eq!(selected["range"], expected);
+        selected = &selected["parent"];
+    }
+    assert_eq!(
+        session.response(3).response_result.unwrap(),
+        json!([
+            {"startLine":1, "startCharacter":5, "endLine":3, "endCharacter":6},
+            {"startLine":4, "startCharacter":1, "endLine":6, "endCharacter":0}
+        ])
+    );
+    let mut lines = run(
+        json!({"foldingRange":{"lineFoldingOnly":true}}),
+        [open(include_str!("cases/where.ku")), folds(1)],
+    );
+    assert_eq!(
+        lines.response(1).response_result.unwrap()[0],
+        json!({"startLine":1, "endLine":3})
+    );
+}

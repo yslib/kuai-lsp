@@ -19,7 +19,7 @@ omits the library and the formatting capability from the server.
 | --- | --- | --- |
 | Syntax diagnostics | `textDocument/publishDiagnostics` | Lexer and parser errors on open and change. Fixing the error or closing the document clears it. |
 | Outline | `textDocument/documentSymbol` | Functions, structs, environments, dimensions and variables. Struct fields and environment bindings appear under their declarations. |
-| Folding | `textDocument/foldingRange` | Matched multiline braces, brackets and parentheses. |
+| Folding | `textDocument/foldingRange` | Multiline `where` clauses and matched braces, brackets and parentheses. |
 | Expand selection | `textDocument/selectionRange` | One path per cursor, from the token through enclosing nodes to the file. |
 | Format | `textDocument/formatting` | Whole-buffer edits, using the client's tab size for indentation. Available with the default `formatting` feature. |
 

@@ -11,8 +11,8 @@ default = ["formatting"]
 formatting = ["dep:kuaifmt-core"]
 
 [dependencies]
-kuaifmt-core = { git = "https://github.com/yslib/kuaifmt.git", rev = "4e4ea303856db81c3ecc81bf4acf70fa70c2f91e", optional = true }
+kuaifmt-core = { git = "https://github.com/yslib/kuaifmt.git", rev = "be909854ae146862d2e9fe8b0084e0a0256e0e6c", optional = true }
 lsp-server = "0.10.0"
 lsp-types = "0.97.0"
 serde_json = "1"
-syntax = { git = "https://github.com/yslib/kuai.git", rev = "99ccf896f86f1d49c8a7331b4373f007b9f36b66" }
+syntax = { git = "https://github.com/yslib/kuai.git", rev = "c4f08c0b0b0ca929989a05a8dd67030a4e62c3ce" }

@@ -136,12 +136,15 @@ fn symbol(node: Node<'_>) -> Option<Symbol> {
 }
 
 fn fold_interior(node: Node<'_>) -> Option<Span> {
-    // Both delimiters must be direct children. An incomplete outer block
-    // must never consume the closing brace of a nested block.
     let mut elements = node.elements();
     let Element::Token(open) = elements.next()? else {
         return None;
     };
+    if node.kind() == Kind::WhereClause {
+        return Some(open.span().end..node.span().end);
+    }
+    // Both delimiters must be direct children. An incomplete outer block
+    // must never consume the closing brace of a nested block.
     let close = match open.kind() {
         Token::LBrace => Token::RBrace,
         Token::LBracket => Token::RBracket,
