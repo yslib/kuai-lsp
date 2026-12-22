@@ -1,5 +1,6 @@
 mod support;
 
+use driver::compiler::{Compiler, Emit};
 use lsp_server::{ErrorCode, Message};
 use serde_json::{Value, json};
 use support::{URI, change, close, notify, open, request, run};
@@ -314,4 +315,103 @@ fn where_clause_diagnostics_selection_and_folding() {
         lines.response(1).response_result.unwrap()[0],
         json!({"startLine":1, "endLine":3})
     );
+}
+
+fn view(id: i32, stage: &str, selection: Value) -> Message {
+    request(
+        id,
+        "kuai/viewIr",
+        json!({
+            "textDocument": {"uri":URI}, "stage":stage, "range":selection
+        }),
+    )
+}
+
+#[test]
+fn view_uses_the_current_buffer_and_the_enclosing_grammar() {
+    let mut session = run(
+        json!({}),
+        [
+            open(include_str!("cases/where.ku")),
+            view(1, "cst", range((2, 0), (2, 9))),
+            change(2, include_str!("cases/invalid.ku")),
+            view(2, "cst", Value::Null),
+            view(3, "hir", Value::Null),
+            change(3, include_str!("cases/coordinates.ku")),
+            view(4, "ast", Value::Null),
+            view(5, "hir", Value::Null),
+        ],
+    );
+    assert_eq!(session.diagnostics.len(), 3);
+    let tree = session.response(1).response_result.unwrap();
+    assert!(tree.as_str().unwrap().starts_with("DimConstraint(Eq)@"));
+    assert!(tree.as_str().unwrap().contains("DimBinary(Rem)"));
+    let partial = session.response(2).response_result.unwrap();
+    assert!(partial.as_str().unwrap().contains("Error@"));
+    assert_eq!(
+        session.response(3).response_result.unwrap_err().code,
+        ErrorCode::RequestFailed as i32
+    );
+    assert!(session.response(4).response_result.is_ok());
+    let failure = session.response(5).response_result.unwrap_err();
+    assert_eq!(failure.code, ErrorCode::RequestFailed as i32);
+    assert!(!failure.message.is_empty());
+    assert_eq!(session.diagnostics[2]["diagnostics"], json!([]));
+}
+
+#[test]
+fn every_advertised_stage_matches_the_compiler_for_unsaved_text() {
+    let source = include_str!("cases/view.ku");
+    let stages: Vec<_> = Emit::names().collect();
+    let views = stages.iter().enumerate().map(|(i, stage)| {
+        request(
+            i as i32 + 1,
+            "kuai/viewIr",
+            json!({
+                "textDocument": {"uri": URI}, "stage":stage,
+            }),
+        )
+    });
+    let mut session = run(
+        json!({}),
+        [open(""), change(2, source)].into_iter().chain(views),
+    );
+    assert_eq!(
+        session.capabilities["experimental"]["viewIr"]["stages"],
+        json!(stages)
+    );
+    let compiler = Compiler::new();
+    for (i, name) in stages.iter().enumerate() {
+        let expected = compiler.emit(source, name.parse().unwrap()).output.unwrap();
+        let text = session.response(i as i32 + 1).response_result.unwrap();
+        assert_eq!(text, expected, "{name}");
+    }
+}
+
+#[test]
+fn view_validates_utf16_and_rejects_unsupported_ranges() {
+    let mut session = run(
+        json!({}),
+        [
+            open(include_str!("cases/format.ku")),
+            view(1, "cst", range((0, 15), (0, 21))),
+            view(2, "cst", range((0, 19), (0, 21))),
+            view(3, "cst", range((0, 5), (0, 0))),
+            view(4, "hir", range((0, 1), (0, 5))),
+            view(5, "invalid", Value::Null),
+            close(),
+            view(6, "cst", Value::Null),
+        ],
+    );
+    let tree = session.response(1).response_result.unwrap();
+    assert!(
+        tree.as_str().unwrap().starts_with("Literal@15..27"),
+        "{tree}"
+    );
+    for id in 2..=6 {
+        assert_eq!(
+            session.response(id).response_result.unwrap_err().code,
+            ErrorCode::InvalidParams as i32
+        );
+    }
 }

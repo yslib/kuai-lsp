@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use driver::compiler::{Compiler, Emit};
 use lsp_server::{ErrorCode, Notification, Request, Response};
 use lsp_types::notification::{
     DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Notification as _,
@@ -15,15 +16,34 @@ use lsp_types::request::{
 };
 use lsp_types::{
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
-    FoldingRangeClientCapabilities, PublishDiagnosticsParams, TextDocumentClientCapabilities, Uri,
+    FoldingRangeClientCapabilities, PublishDiagnosticsParams, Range,
+    TextDocumentClientCapabilities, TextDocumentIdentifier, Uri,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::document::Document;
 use crate::handlers;
 
 type RequestResult<T> = Result<T, (ErrorCode, String)>;
 
+enum ViewIr {}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ViewIrParams {
+    text_document: TextDocumentIdentifier,
+    stage: String,
+    range: Option<Range>,
+}
+
+impl LspRequest for ViewIr {
+    type Params = ViewIrParams;
+    type Result = String;
+    const METHOD: &'static str = "kuai/viewIr";
+}
+
 pub struct Server {
+    compiler: Compiler,
     documents: HashMap<Uri, Document>,
     versioned_diagnostics: bool,
     hierarchical_symbols: bool,
@@ -33,6 +53,7 @@ pub struct Server {
 impl Server {
     pub fn new(client: TextDocumentClientCapabilities) -> Self {
         Self {
+            compiler: Compiler::new(),
             documents: HashMap::new(),
             versioned_diagnostics: client
                 .publish_diagnostics
@@ -106,6 +127,23 @@ impl Server {
 
     pub fn request(&self, request: Request) -> Response {
         match request.method.as_str() {
+            ViewIr::METHOD => handle::<ViewIr>(request, |params| {
+                let doc = self.document(&params.text_document.uri)?;
+                let stage = params
+                    .stage
+                    .parse::<Emit>()
+                    .map_err(|e| (ErrorCode::InvalidParams, e))?;
+                if let Some(range) = params.range {
+                    if stage != Emit::Cst {
+                        return Err((ErrorCode::InvalidParams, "Only cst supports a range".into()));
+                    }
+                    return handlers::selected_cst(doc, range).ok_or_else(|| {
+                        (ErrorCode::InvalidParams, "Invalid selection range".into())
+                    });
+                }
+                handlers::view_ir(&self.compiler, doc, stage)
+                    .map_err(|e| (ErrorCode::RequestFailed, e))
+            }),
             #[cfg(feature = "formatting")]
             Formatting::METHOD => handle::<Formatting>(request, |params| {
                 let doc = self.document(&params.text_document.uri)?;

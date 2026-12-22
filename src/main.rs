@@ -5,6 +5,7 @@ mod server;
 
 use std::error::Error;
 
+use driver::compiler::Emit;
 use lsp_server::{Connection, Message};
 use lsp_types::{
     FoldingRangeProviderCapability, InitializeParams, OneOf, PositionEncodingKind,
@@ -16,6 +17,9 @@ use server::Server;
 
 fn capabilities() -> ServerCapabilities {
     ServerCapabilities {
+        experimental: Some(
+            serde_json::json!({"viewIr": {"stages": Emit::names().collect::<Vec<_>>()}}),
+        ),
         position_encoding: Some(PositionEncodingKind::UTF16),
         text_document_sync: Some(
             TextDocumentSyncOptions {

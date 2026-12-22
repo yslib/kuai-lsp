@@ -69,6 +69,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
+name = "driver"
+version = "0.1.0"
+source = "git+https://github.com/yslib/kuai.git?rev=736dee5550e4266b1f84b0599e898fcd82a5d5e9#736dee5550e4266b1f84b0599e898fcd82a5d5e9"
+dependencies = [
+ "kuai-ir",
+ "syntax",
+]
+
+[[package]]
 name = "fluent-uri"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -100,12 +109,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
+name = "kuai-ir"
+version = "0.1.0"
+source = "git+https://github.com/yslib/kuai.git?rev=736dee5550e4266b1f84b0599e898fcd82a5d5e9#736dee5550e4266b1f84b0599e898fcd82a5d5e9"
+
+[[package]]
 name = "kuai-lsp"
 version = "0.1.0"
 dependencies = [
+ "driver",
  "kuaifmt-core",
  "lsp-server",
  "lsp-types",
+ "serde",
  "serde_json",
  "syntax",
 ]
@@ -113,7 +129,7 @@ dependencies = [
 [[package]]
 name = "kuaifmt-core"
 version = "0.1.0"
-source = "git+https://github.com/yslib/kuaifmt.git?rev=be909854ae146862d2e9fe8b0084e0a0256e0e6c#be909854ae146862d2e9fe8b0084e0a0256e0e6c"
+source = "git+https://github.com/yslib/kuaifmt.git?rev=12605e51dcce19847e922fa34a8f1d707ca52c4a#12605e51dcce19847e922fa34a8f1d707ca52c4a"
 dependencies = [
  "pretty",
  "syntax",
@@ -345,7 +361,7 @@ dependencies = [
 [[package]]
 name = "syntax"
 version = "0.1.0"
-source = "git+https://github.com/yslib/kuai.git?rev=c4f08c0b0b0ca929989a05a8dd67030a4e62c3ce#c4f08c0b0b0ca929989a05a8dd67030a4e62c3ce"
+source = "git+https://github.com/yslib/kuai.git?rev=736dee5550e4266b1f84b0599e898fcd82a5d5e9#736dee5550e4266b1f84b0599e898fcd82a5d5e9"
 dependencies = [
  "lasso",
  "logos",

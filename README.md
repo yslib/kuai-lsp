@@ -21,11 +21,38 @@ omits the library and the formatting capability from the server.
 | Outline | `textDocument/documentSymbol` | Functions, structs, environments, dimensions and variables. Struct fields and environment bindings appear under their declarations. |
 | Folding | `textDocument/foldingRange` | Multiline `where` clauses and matched braces, brackets and parentheses. |
 | Expand selection | `textDocument/selectionRange` | One path per cursor, from the token through enclosing nodes to the file. |
+| Inspect compiler output | `kuai/viewIr` | A selected CST subtree or a whole-file compiler stage from the current buffer. |
 | Format | `textDocument/formatting` | Whole-buffer edits, using the client's tab size for indentation. Available with the default `formatting` feature. |
 
 A clean diagnostic list means that the parser accepted the source. The
-server does not resolve names or check types, shapes or environment paths.
+server performs semantic lowering only on explicit requests for IR.
 Intact declarations and groups can still be queried during error recovery.
+
+## Inspect a compiler stage
+
+`kuai/viewIr` returns the same text as `kuaic --emit` for the open document.
+It uses the compiler libraries directly and works without an installed `kuaic`.
+The server advertises the stage names in `experimental.viewIr.stages`.
+
+For example, the following parameters select `N % 16 == 0` in
+`func tile(x: f32[N]) where N % 16 == 0;`.
+
+```json
+{
+  "textDocument": { "uri": "file:///example.ku" },
+  "stage": "cst",
+  "range": {
+    "start": { "line": 0, "character": 27 },
+    "end": { "line": 0, "character": 38 }
+  }
+}
+```
+
+Omit `range` for the whole file. Only `cst` accepts a UTF-16 range. It returns
+the smallest enclosing node after trimming outer whitespace. Offsets in the
+printed tree are UTF-8 bytes from the beginning of the file. The recovered
+CST remains available on syntax errors. Other stages report compilation
+errors on the request and leave the document's syntax diagnostics unchanged.
 
 ## Neovim
 
@@ -56,9 +83,9 @@ The server originated in
   changes in version order.
 - [document.rs](src/document.rs) owns text and analysis for each open file.
   It converts between UTF-8 byte offsets and UTF-16 client positions.
-- [analysis.rs](src/analysis.rs) calls `syntax::cst::parse` once per accepted
-  revision and keeps owned diagnostics and byte ranges. Use syntax kinds
-  here so keyword spelling remains an upstream concern.
+- [analysis.rs](src/analysis.rs) parses each accepted revision once. The
+  CST owns the source text. The compiler driver reuses this parse for IR
+  requests, including unsaved edits.
 - [handlers.rs](src/handlers.rs) translates results into protocol types.
   A format request independently runs the formatter on the current text.
 
@@ -71,6 +98,7 @@ cargo clippy --locked --all-targets --no-default-features -- -D warnings
 ```
 
 When upgrading Kuai, update the syntax revision in `kuaifmt` first. Pin the
-resulting formatter commit and the same syntax revision in [Cargo.toml](Cargo.toml).
+resulting formatter commit and use the same Kuai revision for both `driver`
+and `syntax` in [Cargo.toml](Cargo.toml).
 Refresh `Cargo.lock` and check `cargo tree --locked -i syntax` for one shared
 syntax library. The integration tests exercise both feature sets over stdio.

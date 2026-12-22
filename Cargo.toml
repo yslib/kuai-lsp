@@ -11,8 +11,10 @@ default = ["formatting"]
 formatting = ["dep:kuaifmt-core"]
 
 [dependencies]
-kuaifmt-core = { git = "https://github.com/yslib/kuaifmt.git", rev = "be909854ae146862d2e9fe8b0084e0a0256e0e6c", optional = true }
+driver = { git = "https://github.com/yslib/kuai.git", rev = "736dee5550e4266b1f84b0599e898fcd82a5d5e9" }
+kuaifmt-core = { git = "https://github.com/yslib/kuaifmt.git", rev = "12605e51dcce19847e922fa34a8f1d707ca52c4a", optional = true }
 lsp-server = "0.10.0"
 lsp-types = "0.97.0"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-syntax = { git = "https://github.com/yslib/kuai.git", rev = "c4f08c0b0b0ca929989a05a8dd67030a4e62c3ce" }
+syntax = { git = "https://github.com/yslib/kuai.git", rev = "736dee5550e4266b1f84b0599e898fcd82a5d5e9" }

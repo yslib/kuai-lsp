@@ -1,17 +1,14 @@
-//! Syntax facts for one buffer revision. The CST borrows the input, so keep
-//! only owned diagnostics and byte ranges after parsing. No protocol types here.
+//! Syntax facts for one buffer revision. The parse owns the buffer text
+//! and can be reused for semantic queries without reparsing the file.
 
 use syntax::ast::Span;
 use syntax::cst::{self, Element, Kind, Node};
-use syntax::diagnostic::Diagnostic;
 use syntax::lexer::Token;
 
 pub struct Analysis {
-    pub diagnostics: Vec<Diagnostic>,
+    pub parsed: cst::Parse<'static>,
     pub symbols: Vec<Symbol>,
     pub folds: Vec<Span>,
-    selections: Vec<Span>,
-    file: Span,
 }
 
 pub struct Symbol {
@@ -32,48 +29,39 @@ pub enum SymbolKind {
 }
 
 impl Analysis {
-    pub fn new(text: &str) -> Self {
+    pub fn new(text: String) -> Self {
         let parsed = cst::parse(text);
-        let mut analysis = Self {
-            diagnostics: parsed.diagnostics,
-            symbols: Vec::new(),
-            folds: Vec::new(),
-            selections: Vec::new(),
-            file: 0..text.len(),
-        };
-        // Error recovery can still produce useful declarations and subtrees.
-        if let Some(tree) = parsed.output {
-            analysis.symbols = outline(tree.root());
-            analysis.selections.extend(
-                tree.tokens()
-                    .filter(|token| token.kind() != Token::Whitespace)
-                    .map(|token| token.span()),
-            );
-            for node in tree.postorder() {
-                if let Some(fold) = fold_interior(node) {
-                    analysis.folds.push(fold);
-                }
-                let span = node.span();
-                if !span.is_empty() {
-                    analysis.selections.push(span);
-                }
-            }
+        let tree = parsed
+            .output
+            .as_ref()
+            .expect("the CST retains even invalid input");
+        Self {
+            symbols: outline(tree.root()),
+            folds: tree.postorder().filter_map(fold_interior).collect(),
+            parsed,
         }
-        analysis
+    }
+
+    pub fn tree(&self) -> &cst::Tree<'_> {
+        self.parsed.output.as_ref().unwrap()
     }
 
     pub fn selection_ranges(&self, offset: usize) -> Vec<Span> {
         // A token followed by its ancestors in postorder is already a path
         // from the smallest selection outwards. Several nodes can share a span.
-        let mut ranges: Vec<_> = self
-            .selections
-            .iter()
+        let tree = self.tree();
+        let file = tree.root().span();
+        let mut ranges: Vec<_> = tree
+            .tokens()
+            .filter(|token| token.kind() != Token::Whitespace)
+            .map(|token| token.span())
+            .chain(tree.postorder().map(Node::span))
             .filter(|span| {
-                span.contains(&offset) || (offset == self.file.end && span.end == offset)
+                !span.is_empty()
+                    && (span.contains(&offset) || (offset == file.end && span.end == offset))
             })
-            .cloned()
             .collect();
-        ranges.push(self.file.clone());
+        ranges.push(file);
         ranges.dedup();
         ranges
     }

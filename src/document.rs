@@ -7,7 +7,6 @@ use crate::analysis::Analysis;
 
 pub struct Document {
     pub version: i32,
-    pub text: String,
     pub analysis: Analysis,
     line_starts: Vec<usize>,
     wide: Vec<Boundary>,
@@ -38,19 +37,22 @@ impl Document {
         }
         Self {
             version,
-            analysis: Analysis::new(&text),
-            text,
+            analysis: Analysis::new(text),
             line_starts,
             wide,
         }
     }
 
+    pub fn text(&self) -> &str {
+        self.analysis.tree().source()
+    }
+
     fn line_end(&self, index: usize) -> usize {
         let Some(&end) = self.line_starts.get(index + 1) else {
-            return self.text.len();
+            return self.text().len();
         };
         let start = self.line_starts[index];
-        start + self.text[start..end].trim_end_matches(['\r', '\n']).len()
+        start + self.text()[start..end].trim_end_matches(['\r', '\n']).len()
     }
 
     fn utf16_offset(&self, byte: usize) -> usize {
@@ -82,7 +84,7 @@ impl Document {
         let base = &self.wide[i];
         let byte = base.byte + (utf16 - base.utf16);
         // A position between the two halves of a surrogate pair is invalid.
-        self.text.is_char_boundary(byte).then_some(byte)
+        self.text().is_char_boundary(byte).then_some(byte)
     }
 }
 

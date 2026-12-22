@@ -1,8 +1,9 @@
 //! Convert one immutable document revision to editor-facing protocol results.
 
+use driver::compiler::{Compiler, Emit};
 use lsp_types::{
     Diagnostic, DiagnosticSeverity, DocumentSymbol, DocumentSymbolResponse, FoldingRange,
-    FoldingRangeClientCapabilities, Location, Position, SelectionRange, SymbolInformation,
+    FoldingRangeClientCapabilities, Location, Position, Range, SelectionRange, SymbolInformation,
     SymbolKind, Uri,
 };
 use syntax::diagnostic::Severity;
@@ -10,8 +11,39 @@ use syntax::diagnostic::Severity;
 use crate::analysis::{Symbol, SymbolKind as Kind};
 use crate::document::Document;
 
+pub fn selected_cst(doc: &Document, range: Range) -> Option<String> {
+    let start = doc.offset(range.start)?;
+    let end = doc.offset(range.end)?;
+    // A linewise selection may include indentation and the final newline.
+    let selection = doc.text().get(start..end)?;
+    let span = if selection.trim().is_empty() {
+        start..end
+    } else {
+        end - selection.trim_start().len()..start + selection.trim_end().len()
+    };
+    let node = doc.analysis.tree().covering_node(span)?;
+    Some(syntax::pretty::print_cst(node))
+}
+
+pub fn view_ir(compiler: &Compiler, doc: &Document, stage: Emit) -> Result<String, String> {
+    let result = compiler.emit_parsed(&doc.analysis.parsed, stage);
+    if let Some(text) = result.output {
+        return Ok(text);
+    }
+    Err(result
+        .errors()
+        .into_iter()
+        .map(|d| {
+            let pos = doc.position(d.span.start);
+            format!("{}:{}: {}", pos.line + 1, pos.character + 1, d.message)
+        })
+        .collect::<Vec<_>>()
+        .join("\n"))
+}
+
 pub fn diagnostics(doc: &Document) -> Vec<Diagnostic> {
     doc.analysis
+        .parsed
         .diagnostics
         .iter()
         .map(|d| Diagnostic {
@@ -55,7 +87,7 @@ pub fn document_symbols(doc: &Document, uri: &Uri, hierarchical: bool) -> Docume
 #[allow(deprecated)] // lsp-types requires an explicit value for the legacy field.
 fn nested_symbol(doc: &Document, symbol: &Symbol) -> DocumentSymbol {
     DocumentSymbol {
-        name: doc.text[symbol.name.clone()].to_owned(),
+        name: doc.text()[symbol.name.clone()].to_owned(),
         detail: None,
         kind: symbol_kind(symbol),
         tags: None,
@@ -80,7 +112,7 @@ fn flat_symbols(
     container: Option<&str>,
     entries: &mut Vec<SymbolInformation>,
 ) {
-    let name = &doc.text[symbol.name.clone()];
+    let name = &doc.text()[symbol.name.clone()];
     entries.push(SymbolInformation {
         name: name.to_owned(),
         kind: symbol_kind(symbol),
@@ -108,7 +140,7 @@ pub fn folding_ranges(
         // Keep trailing code (e.g. "} else {") visible, but include the last
         // constraint if a where clause takes up the entire line.
         let keep_last = lines_only
-            && doc.text[span.end..]
+            && doc.text()[span.end..]
                 .lines()
                 .next()
                 .is_some_and(|s| !s.trim().is_empty());
@@ -164,7 +196,7 @@ pub fn format_document(
     use kuaifmt_core::{FormatOptions, format_source};
     use lsp_types::TextEdit;
 
-    let source = &doc.text;
+    let source = doc.text();
     let mut text = format_source(
         source,
         FormatOptions {
