@@ -71,7 +71,7 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 [[package]]
 name = "driver"
 version = "0.1.0"
-source = "git+https://github.com/yslib/kuai.git?rev=d813fc42b2972bfe7729552618f742c4d63b6616#d813fc42b2972bfe7729552618f742c4d63b6616"
+source = "git+https://github.com/yslib/kuai.git?rev=c1aee7c277280851282f3618288d1fe0e9aaba16#c1aee7c277280851282f3618288d1fe0e9aaba16"
 dependencies = [
  "kuai-ir",
  "syntax",
@@ -111,7 +111,7 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 [[package]]
 name = "kuai-ir"
 version = "0.1.0"
-source = "git+https://github.com/yslib/kuai.git?rev=d813fc42b2972bfe7729552618f742c4d63b6616#d813fc42b2972bfe7729552618f742c4d63b6616"
+source = "git+https://github.com/yslib/kuai.git?rev=c1aee7c277280851282f3618288d1fe0e9aaba16#c1aee7c277280851282f3618288d1fe0e9aaba16"
 
 [[package]]
 name = "kuai-lsp"
@@ -129,7 +129,7 @@ dependencies = [
 [[package]]
 name = "kuaifmt-core"
 version = "0.1.0"
-source = "git+https://github.com/yslib/kuaifmt.git?rev=3efc151bb0fff0ddfc5f34f3a893f2cd8a63087b#3efc151bb0fff0ddfc5f34f3a893f2cd8a63087b"
+source = "git+https://github.com/yslib/kuaifmt.git?rev=1976fd5e2f453bd29e999f8128d0854796983666#1976fd5e2f453bd29e999f8128d0854796983666"
 dependencies = [
  "pretty",
  "syntax",
@@ -361,7 +361,7 @@ dependencies = [
 [[package]]
 name = "syntax"
 version = "0.1.0"
-source = "git+https://github.com/yslib/kuai.git?rev=d813fc42b2972bfe7729552618f742c4d63b6616#d813fc42b2972bfe7729552618f742c4d63b6616"
+source = "git+https://github.com/yslib/kuai.git?rev=c1aee7c277280851282f3618288d1fe0e9aaba16#c1aee7c277280851282f3618288d1fe0e9aaba16"
 dependencies = [
  "lasso",
  "logos",
